@@ -73,21 +73,26 @@ The Nithron VPS also runs the Nithron website and a Minecraft server. The rules 
    ```sh
    dc exec backup sh /backup/backup.sh now
    ```
-3. Update:
+3. Build the image off the server (the Minecraft server keeps the CPU), from a clean checkout of the release, and load it:
+   ```sh
+   docker build -f deploy/Dockerfile --build-arg VERSION=vX.Y.Z -t niro:vX.Y.Z .
+   docker save niro:vX.Y.Z | gzip -1 | ssh root@<vps> 'gunzip | docker load'
+   ```
+4. Update the checkout on the server:
    ```sh
    git fetch --tags && git checkout vX.Y.Z
    ```
    Then set `NIRO_VERSION=vX.Y.Z` in `deploy/hosted/.env`.
-4. Roll out:
+5. Roll out:
    ```sh
-   dc up -d --build
+   dc up -d --no-build migrate bot api
    ```
-   `migrate` runs first, then `bot` and `api` restart. The bot reconnects with a fresh session, which takes a few seconds per shard. Gateway events during the restart are missed.
-5. Watch for 15 minutes: `dc logs -f bot api`, the Grafana dashboard, and `#ops-alerts`.
+   Naming the services leaves the rest of the stack as it is. Until `secrets/discord_webhook_url` exists, a bare `dc up -d` would start Alertmanager without it, and Docker would create an empty directory at that path. `migrate` runs first, then `bot` and `api` restart. The bot reconnects with a fresh session, which takes a few seconds per shard. Gateway events during the restart are missed.
+6. Watch for 15 minutes: `dc logs -f bot api`, the Grafana dashboard, and `#ops-alerts`.
 
 ## Roll back
 
-- **The release had no new migration:** check out the previous tag, set `NIRO_VERSION` back, and run `dc up -d --build`.
+- **The release had no new migration:** check out the previous tag, set `NIRO_VERSION` back, and run `dc up -d --no-build migrate bot api`. The previous image is still loaded on the server.
 - **It had a migration:** the old code may not work with the new schema.
   1. Stop `bot` and `api`.
   2. Restore the backup from step 2 above ([backup and restore](backup-restore.md)).
@@ -153,3 +158,6 @@ To turn them on:
 |---|---|---|
 | 2026-11-26 | First setup on the Nithron VPS: Docker 29.10.1 installed (no other service touched), `/opt/niro` at `39154b0`, Postgres, Valkey, migrations, backup, Prometheus, node_exporter and Grafana started. Bot, API and Alertmanager wait for the production credentials and the webhook | First encrypted dump taken and decrypted off the server (18 tables). Website, ai.nithron.com and Minecraft checked before and after |
 | 2026-11-27 | The website's Caddyfile imports `/etc/caddy/sites.d/*.caddy`; production credentials saved; `bot` and `api` started | Certificate for `niro.nithron.com` obtained, dashboard and Discord login redirect work, bot online with 17 global commands, all Prometheus targets up. Website and Minecraft unaffected |
+| 2026-11-28 | Deployed `b1ee270` (`v0.1.0-alpha.1-57-gb1ee270`: the Nithron identity and mark D). Backup first; no migration. A bare `up -d` also started Alertmanager while its webhook secret was missing, and Docker created an empty directory at `secrets/discord_webhook_url`. Alertmanager was stopped and removed, and the directory deleted. After the old app emoji were deleted in the Developer Portal, `bot` was restarted | Bot online with 17 commands and the seven new emoji uploaded. Cloudflare kept the old favicon up to 4 hours. Website, ai.nithron.com and Minecraft checked before and after |
+| 2026-11-28 | Deployed `f75b526` (`v0.1.0-alpha.1-59-gf75b526`: Discord colour bars by state role, transcripts in the line identity) with `up -d --no-build migrate bot api`. Backup first; no migration | Bot online with 17 commands. Website and Minecraft checked before and after. Merged into `main` as #13 |
+| 2026-11-28 to 29 | **The whole VPS was down about 16 hours.** The journal stops at 19:36 UTC on the 28th with no shutdown, and the next boot was at 11:37 UTC on the 29th. Prometheus has no samples in between. The cause isn't in the server's logs (provider, power or a hang) | Every Niro container came back by itself (`restart: unless-stopped`). Nobody was alerted: Alertmanager waits for the webhook, and an alert from the server itself can't report the server being down, so an external uptime check is needed |
