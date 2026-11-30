@@ -2,9 +2,10 @@ package discord
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -142,6 +143,26 @@ func (b *Bot) moduleOn(ctx context.Context, e *handler.CommandEvent, mc modConte
 		return false, b.replyNow(e, b.infoCard(mc.locale, EmojiInfo, b.t(discord.Locale(mc.locale), i18n.ModDisabled, nil), barNone))
 	}
 	return true, nil
+}
+
+// permIn says whether the member who ran the command holds perm in the
+// channel, with that channel's overwrites (the command's default permission is
+// checked server-wide only). If not, it answers and returns false.
+func (b *Bot) permIn(e *handler.CommandEvent, mc modContext, channelID snowflake.ID, perm discord.Permissions, name string) (bool, error) {
+	m := e.Member()
+	var have discord.Permissions
+	if m != nil {
+		if channelID == e.Channel().ID() {
+			have = m.Permissions // resolved by Discord for this channel
+		} else if ch, ok := b.client.Caches.Channel(channelID); ok {
+			have = b.client.Caches.MemberPermissionsInChannel(ch, m.Member)
+		}
+	}
+	if have.Has(discord.PermissionAdministrator) || have.Has(perm|discord.PermissionViewChannel) {
+		return true, nil
+	}
+	text := b.t(discord.Locale(mc.locale), i18n.ErrorNoPermIn, map[string]any{"Permission": name, "Channel": "<#" + channelID.String() + ">"})
+	return false, b.replyNow(e, b.infoCard(mc.locale, EmojiError, text, barFailed))
 }
 
 func (b *Bot) infoCard(_ string, emoji, text string, color int) discord.ContainerComponent {
@@ -328,9 +349,18 @@ func (p *pendingBans) put(pb pendingBan) string {
 			delete(p.m, k)
 		}
 	}
-	token := strconv.FormatInt(now.UnixNano(), 36)
+	var raw [16]byte
+	_, _ = rand.Read(raw[:]) // crypto/rand never fails on supported platforms
+	token := hex.EncodeToString(raw[:])
 	p.m[token] = pb
 	return token
+}
+
+// restore puts a pending ban back under its token (pressed by someone else).
+func (p *pendingBans) restore(token string, pb pendingBan) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.m[token] = pb
 }
 
 func (p *pendingBans) take(token string) (pendingBan, bool) {
@@ -397,13 +427,23 @@ func (b *Bot) handleBanConfirm(_ discord.ButtonInteractionData, e *handler.Compo
 		return done(b.infoCard(l.Code(), EmojiInfo, b.t(l, i18n.ModConfirmExpired, nil), barNone))
 	}
 	if e.User().ID != pb.req.Actor.ID {
-		b.pending.put(pb) // keep it for the right moderator
+		b.pending.restore(e.Vars["token"], pb) // keep it for the right moderator, under the same buttons
 		return e.CreateMessage(discord.MessageCreate{Flags: ephemeralV2(), Components: []discord.LayoutComponent{
 			b.infoCard(l.Code(), EmojiError, b.t(l, i18n.ModConfirmNotYours, nil), barFailed)}})
 	}
 	if e.Vars["choice"] != "yes" {
 		return done(b.infoCard(l.Code(), EmojiInfo, b.t(l, i18n.ModConfirmCancelled, nil), barNone))
 	}
+	// Re-read the moderator now: they may have lost Ban Members or rank in
+	// the two minutes since /ban.
+	actor, perms, ok := b.componentActor(e)
+	if !ok {
+		return errNotInGuild
+	}
+	if !perms.Has(discord.PermissionAdministrator) && !perms.Has(discord.PermissionBanMembers) {
+		return done(b.infoCard(l.Code(), EmojiError, b.t(l, i18n.GuardianResolveNoPerm, map[string]any{"Permission": "Ban Members"}), barFailed))
+	}
+	pb.req.Actor.Rank = actor.Rank
 	if err := e.DeferUpdateMessage(); err != nil {
 		return err
 	}
@@ -420,6 +460,9 @@ func (b *Bot) handlePurge(data discord.SlashCommandInteractionData, e *handler.C
 		return errNotInGuild
 	}
 	if on, err := b.moduleOn(e.Ctx, e, mc); !on || err != nil {
+		return err
+	}
+	if ok, err := b.permIn(e, mc, e.Channel().ID(), discord.PermissionManageMessages, "Manage Messages"); !ok || err != nil {
 		return err
 	}
 	req := moderation.PurgeRequest{GuildID: mc.guildID, ChannelID: e.Channel().ID(), Actor: mc.actor, Count: data.Int("count")}
@@ -506,6 +549,9 @@ func (b *Bot) handleCaseReason(data discord.SlashCommandInteractionData, e *hand
 	if !ok {
 		return errNotInGuild
 	}
+	if on, err := b.moduleOn(e.Ctx, e, mc); !on || err != nil {
+		return err
+	}
 	l := discord.Locale(mc.locale)
 	n := data.Int("number")
 	_, err := b.mod.UpdateReason(e.Ctx, mc.guildID, n, data.String("reason"))
@@ -522,6 +568,9 @@ func (b *Bot) handleCaseDelete(data discord.SlashCommandInteractionData, e *hand
 	mc, ok := b.modCtx(e)
 	if !ok {
 		return errNotInGuild
+	}
+	if on, err := b.moduleOn(e.Ctx, e, mc); !on || err != nil {
+		return err
 	}
 	l := discord.Locale(mc.locale)
 	n := data.Int("number")

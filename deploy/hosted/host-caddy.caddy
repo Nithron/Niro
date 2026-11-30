@@ -3,9 +3,22 @@
 # host's Caddyfile imports that folder. Runbook: "Shared server".
 niro.nithron.com {
 	encode zstd gzip
-	reverse_proxy 127.0.0.1:8080 {
-		# Behind Cloudflare's proxy: pass on the visitor's address rather than
-		# Cloudflare's, so rate limits apply per visitor.
-		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+
+	# Behind Cloudflare's proxy, CF-Connecting-IP names the visitor, so rate
+	# limits apply per visitor. Only Cloudflare may say so: the server's ports
+	# are open, and a request straight to its address could otherwise send any
+	# CF-Connecting-IP and dodge its own limit or use up someone else's.
+	# Cloudflare's ranges, from https://www.cloudflare.com/ips/ (2026-11-30).
+	@cloudflare remote_ip 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+	handle @cloudflare {
+		reverse_proxy 127.0.0.1:8080 {
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		}
+	}
+	# Anyone else is counted by the address they connect from.
+	handle {
+		reverse_proxy 127.0.0.1:8080 {
+			header_up X-Forwarded-For {remote_host}
+		}
 	}
 }

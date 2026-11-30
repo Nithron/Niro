@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -136,7 +137,7 @@ func (h handlers) GetInvite(_ context.Context, req apigen.GetInviteRequestObject
 	if req.Params.GuildId != nil {
 		id, err := snowflake.Parse(*req.Params.GuildId)
 		if err != nil {
-			return nil, err
+			return nil, httpErr(http.StatusBadRequest, apigen.ErrorCodeBadRequest, "Invalid server ID.")
 		}
 		guildID = id
 	}

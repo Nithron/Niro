@@ -67,6 +67,10 @@ LIMIT @lim;
 SELECT count(*) FROM tickets
 WHERE guild_id = $1 AND opener_id = $2 AND panel_id = $3 AND category_id = $4 AND status <> 'closed';
 
+-- name: CountMemberTickets :one
+-- Open and closed tickets alike: each holds a channel or thread until staff delete it.
+SELECT count(*) FROM tickets WHERE guild_id = $1 AND opener_id = $2;
+
 -- name: ClaimTicket :one
 UPDATE tickets SET status = 'claimed', claimed_by = $3, claimed_by_name = $4
 WHERE guild_id = $1 AND id = $2 AND status = 'open'

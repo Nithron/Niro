@@ -63,18 +63,21 @@ func (b *Bot) lockChannel(ctx context.Context, guildID, channelID, by snowflake.
 		discord.RolePermissionOverwriteUpdate{Allow: &allow, Deny: &deny}, rest.WithCtx(ctx), rest.WithReason(reason))
 }
 
-// unlockChannel restores the saved overwrite exactly.
+// unlockChannel undoes Niro's lock: the lock bits go back to what was saved,
+// and any other change made to the @everyone overwrite during the lockdown
+// stays. If the channel isn't in the cache, the saved overwrite is restored as
+// it was.
 func (b *Bot) unlockChannel(ctx context.Context, st guardian.LockState, reason string) error {
+	allow, deny := unlockedOverwrite(st, b.currentOverwrite(st.GuildID, st.ChannelID))
 	var err error
-	if st.HadOverwrite {
-		allow, deny := discord.Permissions(st.Allow), discord.Permissions(st.Deny)
-		err = b.client.Rest.UpdatePermissionOverwrite(st.ChannelID, st.GuildID,
-			discord.RolePermissionOverwriteUpdate{Allow: &allow, Deny: &deny}, rest.WithCtx(ctx), rest.WithReason(reason))
-	} else {
+	if allow == 0 && deny == 0 && !st.HadOverwrite {
 		err = b.client.Rest.DeletePermissionOverwrite(st.ChannelID, st.GuildID, rest.WithCtx(ctx), rest.WithReason(reason))
 		if rest.IsJSONErrorCode(err, rest.JSONErrorCodeUnknownPermissionOverwrite) {
 			err = nil
 		}
+	} else {
+		err = b.client.Rest.UpdatePermissionOverwrite(st.ChannelID, st.GuildID,
+			discord.RolePermissionOverwriteUpdate{Allow: &allow, Deny: &deny}, rest.WithCtx(ctx), rest.WithReason(reason))
 	}
 	if rest.IsJSONErrorCode(err, rest.JSONErrorCodeUnknownChannel) {
 		err = nil // channel deleted meanwhile
@@ -83,6 +86,29 @@ func (b *Bot) unlockChannel(ctx context.Context, st guardian.LockState, reason s
 		return err
 	}
 	return b.guardianStore().DeleteLockdowns(ctx, st.GuildID, []snowflake.ID{st.ChannelID})
+}
+
+// currentOverwrite is the channel's @everyone overwrite now, or nil if the
+// channel isn't in the cache.
+func (b *Bot) currentOverwrite(guildID, channelID snowflake.ID) *discord.RolePermissionOverwrite {
+	ow, _, ok := b.lockable(guildID, channelID)
+	if !ok {
+		return nil
+	}
+	return &ow
+}
+
+// unlockedOverwrite is the @everyone overwrite after an unlock: the current
+// one with the lock bits as saved. With no current overwrite (cache miss), it
+// is the saved one.
+func unlockedOverwrite(st guardian.LockState, current *discord.RolePermissionOverwrite) (allow, deny discord.Permissions) {
+	saved := discord.RolePermissionOverwrite{Allow: discord.Permissions(st.Allow), Deny: discord.Permissions(st.Deny)}
+	if current == nil {
+		return saved.Allow, saved.Deny
+	}
+	allow = current.Allow.Remove(lockBits) | (saved.Allow & lockBits)
+	deny = current.Deny.Remove(lockBits) | (saved.Deny & lockBits)
+	return allow, deny
 }
 
 var errBadChannel = fmt.Errorf("not a text channel")
@@ -131,6 +157,9 @@ func (b *Bot) handleLockdownChannel(data discord.SlashCommandInteractionData, e 
 	}
 	reason, _ := data.OptString("reason")
 	mention := "<#" + chID.String() + ">"
+	if ok, err := b.permIn(e, mc, chID, discord.PermissionManageChannels, "Manage Channels"); !ok || err != nil {
+		return err
+	}
 
 	if _, _, ok := b.lockable(mc.guildID, chID); !ok {
 		return b.replyNow(e, b.infoCard(mc.locale, EmojiError, b.t(l, i18n.LockdownBadChannel, nil), barFailed))
@@ -234,6 +263,9 @@ func (b *Bot) handleUnlockChannel(data discord.SlashCommandInteractionData, e *h
 		chID = c.ID
 	}
 	mention := "<#" + chID.String() + ">"
+	if ok, err := b.permIn(e, mc, chID, discord.PermissionManageChannels, "Manage Channels"); !ok || err != nil {
+		return err
+	}
 	locks, err := b.guardianStore().Lockdowns(e.Ctx, mc.guildID)
 	if err != nil {
 		return err

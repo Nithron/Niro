@@ -23,6 +23,10 @@ x-niro: &niro
       VERSION: ${NIRO_VERSION:?set NIRO_VERSION (the release tag) in deploy/hosted/.env}
   image: niro:${NIRO_VERSION}
   restart: unless-stopped
+  # The binary writes no files and needs no Linux capabilities.
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
   logging: *logging
   env_file: .env
   environment: &niro-env

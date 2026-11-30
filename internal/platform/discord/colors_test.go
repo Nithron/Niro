@@ -3,6 +3,9 @@ package discord
 import (
 	"math"
 	"testing"
+	"time"
+
+	"github.com/disgoorg/disgo/discord"
 
 	"github.com/nithron/niro/internal/modules/guardian"
 )
@@ -37,6 +40,41 @@ func TestBarsReadOnBothDiscordThemes(t *testing.T) {
 				t.Errorf("%s bar #%06X on %s #%06X: %.2f:1, want 3:1", name, bar, g, ground, r)
 			}
 		}
+	}
+}
+
+func TestUnlockKeepsOtherChanges(t *testing.T) {
+	// Before the lock: @everyone could attach files, nothing else set.
+	st := guardian.LockState{HadOverwrite: true, Allow: int64(discord.PermissionAttachFiles)}
+	// During the lock an admin also denied Embed Links.
+	now := &discord.RolePermissionOverwrite{Allow: discord.PermissionAttachFiles, Deny: lockBits | discord.PermissionEmbedLinks}
+	allow, deny := unlockedOverwrite(st, now)
+	if allow != discord.PermissionAttachFiles || deny != discord.PermissionEmbedLinks {
+		t.Errorf("allow %d deny %d: want the lock undone and Embed Links still denied", allow, deny)
+	}
+	// Cache miss: the saved overwrite as it was.
+	if a, d := unlockedOverwrite(st, nil); a != discord.PermissionAttachFiles || d != 0 {
+		t.Errorf("cache miss: allow %d deny %d", a, d)
+	}
+}
+
+func TestPendingBanTokens(t *testing.T) {
+	var p pendingBans
+	pb := pendingBan{expires: time.Now().Add(time.Minute)}
+	a, b := p.put(pb), p.put(pb)
+	if len(a) != 32 || a == b {
+		t.Fatalf("tokens %q %q: want two distinct 128-bit hex tokens", a, b)
+	}
+	got, ok := p.take(a)
+	if !ok {
+		t.Fatal("take failed")
+	}
+	p.restore(a, got) // pressed by someone else: the same buttons keep working
+	if _, ok := p.take(a); !ok {
+		t.Fatal("restored token not found")
+	}
+	if _, ok := p.take(a); ok {
+		t.Fatal("token is single-use")
 	}
 }
 

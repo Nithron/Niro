@@ -152,7 +152,9 @@ var mdEscaper = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `_`, `\_`, "`", "\\`",
 func escapeMarkdown(s string) string { return mdEscaper.Replace(s) }
 
 // noPings lets mentions render as names without notifying anyone.
-var noPings = &discord.AllowedMentions{}
+// The lists are empty rather than nil: nil would send "parse": null, and an
+// explicit [] is what Discord documents for "ping nobody".
+var noPings = &discord.AllowedMentions{Parse: []discord.AllowedMentionType{}, Roles: []snowflake.ID{}, Users: []snowflake.ID{}}
 
 // modNotifier implements moderation.Notifier on Discord.
 type modNotifier struct {

@@ -31,7 +31,7 @@ func TestRenderDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(raw)
-	for _, want := range []string{`"## Hello"`, `"https://example.org/t.png"`, `"alt"`, `"divider":true`, `"spacing":2`, `"https://nithron.com"`, `"🌐"`, `"/x"`, `"allowed_mentions":{"parse":null`} {
+	for _, want := range []string{`"## Hello"`, `"https://example.org/t.png"`, `"alt"`, `"divider":true`, `"spacing":2`, `"https://nithron.com"`, `"🌐"`, `"/x"`, `"allowed_mentions":{"parse":[],"roles":[],"users":[]`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("message JSON missing %s:\n%s", want, s)
 		}

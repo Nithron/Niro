@@ -50,9 +50,11 @@ type Platform interface {
 	// Claim and Close buttons), notifying the opener and staff.
 	PostOpening(ctx context.Context, t Ticket, c Category, answers []Answer) error
 	Announce(ctx context.Context, t Ticket, a Announcement, by Actor) error
-	// Close hides the ticket from the opener (thread: archive and lock;
-	// channel: remove their access); Reopen undoes it; Delete removes it.
-	Close(ctx context.Context, t Ticket) error
+	// Close hides the ticket from the opener and from members added with
+	// /ticket add (thread: remove every member keep refuses, then archive and
+	// lock; channel: remove member overwrites); Reopen gives the opener access
+	// again; Delete removes it.
+	Close(ctx context.Context, t Ticket, keep func(userID snowflake.ID) bool) error
 	Reopen(ctx context.Context, t Ticket) error
 	Delete(ctx context.Context, t Ticket) error
 	AddMember(ctx context.Context, t Ticket, userID snowflake.ID) error
@@ -257,6 +259,13 @@ func (s *Service) Open(ctx context.Context, guildID snowflake.ID, panelID int64,
 	}
 	unlock := s.lock(fmt.Sprintf("open:%s:%s", guildID, opener.ID))
 	defer unlock()
+	all, err := s.d.Store.CountMemberTickets(ctx, guildID, opener.ID)
+	if err != nil {
+		return Ticket{}, err
+	}
+	if all >= MaxMemberTickets {
+		return Ticket{}, ErrTooManyTickets
+	}
 	n, err := s.d.Store.CountOpenTickets(ctx, guildID, opener.ID, panelID, categoryID)
 	if err != nil {
 		return Ticket{}, err
@@ -435,7 +444,10 @@ func (s *Service) close(ctx context.Context, guildID snowflake.ID, id int64, by 
 	if err := s.d.Platform.Announce(ctx, closed, AnnounceClosed, by); err != nil {
 		s.d.Log.WarnContext(ctx, "announcing close failed", "err", err)
 	}
-	if err := s.d.Platform.Close(ctx, closed); err != nil {
+	keep := func(id snowflake.ID) bool { // staff and Niro keep a closed ticket, for Reopen and Delete
+		return id != closed.OpenerID && (id == s.d.Platform.BotID() || s.memberIsStaff(ctx, closed, id))
+	}
+	if err := s.d.Platform.Close(ctx, closed, keep); err != nil {
 		problems.HideFailed = true
 		s.d.Log.WarnContext(ctx, "hiding the closed ticket failed", "guild_id", guildID, "ticket", t.Number, "err", err)
 	}

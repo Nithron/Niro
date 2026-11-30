@@ -445,6 +445,9 @@ func TestInviteIsPublic(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("invite = %d", rec.Code)
 	}
+	if bad := h.do("GET", "/api/v1/invite?guildId=abc", "", "", nil); bad.Code != 400 {
+		t.Errorf("invite with a bad server ID = %d, want 400 (not a logged 500)", bad.Code)
+	}
 	u := decode[map[string]string](t, rec)["url"]
 	for _, want := range []string{"client_id=999", "guild_id=100", "disable_guild_select=true", "scope=bot+applications.commands"} {
 		if !strings.Contains(u, want) {

@@ -106,8 +106,8 @@ func TestAuditCard(t *testing.T) {
 }
 
 func TestDangerousNames(t *testing.T) {
-	got := dangerousNames(discord.PermissionAdministrator | discord.PermissionSendMessages | discord.PermissionMentionEveryone)
-	if !slices.Equal(got, []string{guardian.PermAdministrator, guardian.PermMentionEveryone}) {
+	got := dangerousNames(discord.PermissionAdministrator | discord.PermissionSendMessages | discord.PermissionMentionEveryone | discord.PermissionManageThreads)
+	if !slices.Equal(got, []string{guardian.PermAdministrator, guardian.PermMentionEveryone, guardian.PermManageThreads}) {
 		t.Errorf("names = %v", got)
 	}
 	// Every audit permission has a translation.

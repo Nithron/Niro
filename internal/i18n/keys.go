@@ -26,6 +26,7 @@ var (
 
 	ErrorGeneric   = define("error.generic")
 	ErrorGuildOnly = define("error.guild_only")
+	ErrorNoPermIn  = define("error.no_permission_in")
 )
 
 // ModAction is the label of a moderation action (dynamic key; checked by tests).
@@ -295,6 +296,7 @@ var (
 	TicketDisabled         = define("ticket.disabled")
 	TicketOpened           = define("ticket.opened")
 	TicketLimit            = define("ticket.limit")
+	TicketTooMany          = define("ticket.too_many")
 	TicketCategoryRemoved  = define("ticket.category_removed")
 	TicketPanelGone        = define("ticket.panel_gone")
 	TicketNotStaff         = define("ticket.not_staff")

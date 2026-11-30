@@ -21,6 +21,9 @@ const (
 	PermManageMessages  = "manage_messages"
 	PermMentionEveryone = "mention_everyone"
 	PermManageExprs     = "manage_expressions"
+	PermManageThreads   = "manage_threads"
+	PermManageNicknames = "manage_nicknames"
+	PermViewAuditLog    = "view_audit_log"
 )
 
 // DangerousPermissions are the permissions the audit reports, most

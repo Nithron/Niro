@@ -215,12 +215,26 @@ func (tp ticketsPlatform) setThread(ctx context.Context, t tickets.Ticket, archi
 
 // Close hides the ticket from the opener and from members added with
 // /ticket add; staff keep it, with Reopen and Delete.
-func (tp ticketsPlatform) Close(ctx context.Context, t tickets.Ticket) error {
+func (tp ticketsPlatform) Close(ctx context.Context, t tickets.Ticket, keep func(snowflake.ID) bool) error {
 	if t.Mode == tickets.ModeThread {
-		// Thread members can still read an archived thread: remove the
-		// opener (staff and Manage Threads holders keep access).
+		// Thread members can still read an archived thread, and Discord won't
+		// remove members once it is archived: remove the opener and everyone
+		// else keep refuses first (staff and Manage Threads holders keep
+		// access).
 		if err := tp.client.Rest.RemoveThreadMember(t.ChannelID, t.OpenerID, rest.WithCtx(ctx)); err != nil {
 			return err
+		}
+		members, err := tp.client.Rest.GetThreadMembers(t.ChannelID, rest.WithCtx(ctx))
+		if err != nil {
+			return err
+		}
+		for _, m := range members {
+			if m.UserID == t.OpenerID || keep(m.UserID) {
+				continue
+			}
+			if err := tp.client.Rest.RemoveThreadMember(t.ChannelID, m.UserID, rest.WithCtx(ctx)); err != nil {
+				return err
+			}
 		}
 		return tp.setThread(ctx, t, true)
 	}
@@ -471,6 +485,8 @@ func (b *Bot) ticketError(l discord.Locale, err error) (string, int) {
 			chans = append(chans, "<#"+c.String()+">")
 		}
 		return b.t(l, i18n.TicketLimit, map[string]any{"Channels": strings.Join(chans, " ")}), barEarlier
+	case errors.Is(err, tickets.ErrTooManyTickets):
+		return b.t(l, i18n.TicketTooMany, map[string]any{"Max": tickets.MaxMemberTickets}), barEarlier
 	case errors.Is(err, tickets.ErrModuleOff):
 		return b.t(l, i18n.TicketDisabled, nil), barNone
 	case errors.Is(err, tickets.ErrPanelNotFound):

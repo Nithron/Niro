@@ -36,6 +36,7 @@
 
 "error.generic" = "Something went wrong on our side. It has been logged; please try again."
 "error.guild_only" = "This command only works inside a server."
+"error.no_permission_in" = "You need the **{{.Permission}}** permission in {{.Channel}} for this."
 
 # ---- Moderation (M1) ----
 
@@ -297,6 +298,9 @@ Then contact the moderators of **{{.Server}}**: they can restore your access."""
 "guardian.perm.manage_messages" = "Manage Messages"
 "guardian.perm.mention_everyone" = "Mention @everyone"
 "guardian.perm.manage_expressions" = "Manage Expressions"
+"guardian.perm.manage_threads" = "Manage Threads"
+"guardian.perm.manage_nicknames" = "Manage Nicknames"
+"guardian.perm.view_audit_log" = "View Audit Log"
 
 "cmd.lockdown.description" = "Stop members from sending messages"
 "cmd.lockdown.channel.description" = "Lock one channel"
@@ -460,6 +464,7 @@ Then contact the moderators of **{{.Server}}**: they can restore your access."""
 "ticket.disabled" = "Tickets are turned off in this server."
 "ticket.opened" = "Your ticket is open: {{.Channel}}"
 "ticket.limit" = "You already have an open ticket here: {{.Channels}}"
+"ticket.too_many" = "You have {{.Max}} tickets in this server that staff haven't deleted yet. Ask staff to delete old ones before you open another."
 "ticket.category_removed" = "That kind of ticket was removed. Ask a moderator."
 "ticket.panel_gone" = "This ticket panel was deleted."
 "ticket.not_staff" = "Only staff can do that."

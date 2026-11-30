@@ -197,7 +197,7 @@
 | 5 | **Self-hosting and backups:** compose, Caddy, backup service, restore test, self-host guide | Restore test in CI; `docker compose config` in CI | Guide followed from scratch on a clean VM |
 | 6 | **Hosted:** `deploy/hosted`, monitoring stack, runbook | — | The hosted bot runs on `niro.nithron.com` with TLS, alerts and backups |
 | 7 | **Legal, listing, docs:** ToS, Privacy Policy, `/terms` and `/privacy` pages, intent justification, listing copy, support server setup, user docs | Vitest and Playwright for the public pages | Your review; verification and intents submitted |
-| 8 | **Release:** final security review, changelog, `v0.1.0` tag | Full CI | Hosted bot verified and live; tag pushed; **demo with you** |
+| 8 | **Release:** final security review ([done 2026-11-30](m5-security-review.md)), changelog, `v0.1.0` tag | Full CI | Hosted bot verified and live; tag pushed; **demo with you** |
 
 Slices 1 to 5 don't depend on the questions below, except question 4 (retention) for slice 2. Each slice gets an ECC review before it is merged into the branch.
 
