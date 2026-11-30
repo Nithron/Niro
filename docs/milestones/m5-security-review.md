@@ -52,7 +52,7 @@ Each fix has a test. The Caddy snippet was validated with Caddy 2, and the image
 
 ## The server (Thiago's)
 
-- **SSH accepts passwords.** The journal shows scanners trying them all day. The runbook says to turn password login off once key login works. It is a shared server, so this is your call, and it should be done with a second session open.
+- **SSH accepted passwords.** The journal showed scanners trying them all day. **Done 2026-11-30:** SSH is key-only ([runbook log](../ops/runbook.md#log)).
 - **The server was down about 16 hours** (2026-11-28 19:36 to 2026-11-29 11:37 UTC; [runbook log](../ops/runbook.md#log)). Nothing alerted. Alertmanager needs its webhook, and an external uptime check is the only alert that works when the whole server is down.
 - **Ports 80 and 443 are open to everyone.** The snippet fix makes that safe for Niro. Restricting them to Cloudflare would also cover the website, which is the website's decision.
 
