@@ -4,6 +4,22 @@ All notable changes to Niro. Versions follow [Semantic Versioning](https://semve
 
 ## Unreleased
 
+### Security review before v0.1.0
+
+- **Verification and quarantine roles:** Niro refuses a role with dangerous permissions, as it already did for role panels and auto-roles. It checks when the setting is saved and again when the button is pressed.
+- **Tickets:**
+  - A member can have at most 10 tickets in a server, open or closed, until staff delete them.
+  - Closing a thread ticket now removes everyone but staff and Niro, as the channel mode already did.
+- **Moderators:**
+  - `/purge` and channel lockdowns check the moderator's permission in that channel, not only server-wide.
+  - The ban confirmation checks the moderator's permission again when they confirm.
+- **Dangerous permissions:** Manage Threads, Manage Nicknames and View Audit Log count as dangerous. Role panels and auto-roles won't hand them out, and the security audit reports them.
+- **Lockdowns:** unlocking a channel undoes only Niro's lock and keeps other changes made in the meantime.
+- **Hosting:** the containers run with a read-only filesystem and no extra privileges. The hosted site believes a visitor's address only when Cloudflare reports it.
+- **Self-hosting:** `.env.example` says plainly that backups are not encrypted unless you set an age key.
+
+The full review is in [docs/milestones/m5-security-review.md](docs/milestones/m5-security-review.md).
+
 ### Discord messages in the Nithron identity
 
 - **Colour bars mean a state, not a category:** green-ish for done, gold for waiting, a warning or a lockdown, red for an error. Each is one value that reads on Discord's dark and light themes.
