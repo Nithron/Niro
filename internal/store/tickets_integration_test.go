@@ -67,6 +67,12 @@ func TestTickets(t *testing.T) {
 	if n, _ := s.CountOpenTickets(ctx, 1, 100, p.ID, "abc"); n != 0 {
 		t.Errorf("open count after close = %d", n)
 	}
+	if n, _ := s.CountMemberTickets(ctx, 1, 100); n != 1 { // a closed ticket still counts until deleted
+		t.Errorf("member count after close = %d", n)
+	}
+	if n, _ := s.CountMemberTickets(ctx, 1, 999); n != 0 {
+		t.Errorf("member count of someone without tickets = %d", n)
+	}
 	if err := s.SaveTranscript(ctx, tickets.Transcript{TicketID: a.ID, GuildID: 1, HTMLGzip: []byte{1, 2}, Messages: 3, ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}

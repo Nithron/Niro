@@ -255,6 +255,9 @@ type Store interface {
 	GetTicketByChannel(ctx context.Context, guildID, channelID snowflake.ID) (Ticket, error)
 	ListTickets(ctx context.Context, guildID snowflake.ID, f Filter) ([]Ticket, error)
 	CountOpenTickets(ctx context.Context, guildID, openerID snowflake.ID, panelID int64, categoryID string) (int, error)
+	// CountMemberTickets counts a member's tickets in a server, open or closed
+	// (a closed ticket stays until staff delete it).
+	CountMemberTickets(ctx context.Context, guildID, openerID snowflake.ID) (int, error)
 	// ClaimTicket claims an open ticket; ErrWrongStatus if it isn't open.
 	ClaimTicket(ctx context.Context, guildID snowflake.ID, id int64, by snowflake.ID, byName string) (Ticket, error)
 	// CloseTicket closes an open or claimed ticket; ErrWrongStatus otherwise.
@@ -280,7 +283,14 @@ var (
 	ErrBadAnswers      = errors.New("the form answers don't match the questions")
 	ErrCategoryRemoved = errors.New("that category was removed from the panel")
 	ErrProtectedMember = errors.New("the opener, staff and Niro can't be removed from a ticket")
+	ErrTooManyTickets  = errors.New("you have too many tickets in this server that staff haven't deleted")
 )
+
+// MaxMemberTickets caps one member's tickets in a server, open and closed
+// together. A closed ticket keeps its channel or thread until staff delete
+// it, so without this an open-and-close loop could fill the server's channel
+// limit.
+const MaxMemberTickets = 10
 
 // ---- settings ------------------------------------------------------------------
 

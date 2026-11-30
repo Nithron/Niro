@@ -171,6 +171,18 @@ func (m *memStore) ListTickets(_ context.Context, g snowflake.ID, f Filter) ([]T
 	return out, nil
 }
 
+func (m *memStore) CountMemberTickets(_ context.Context, g, opener snowflake.ID) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, t := range m.tickets {
+		if t.GuildID == g && t.OpenerID == opener {
+			n++
+		}
+	}
+	return n, nil
+}
+
 func (m *memStore) CountOpenTickets(_ context.Context, g, opener snowflake.ID, panel int64, cat string) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -252,6 +264,7 @@ type fakePlatform struct {
 	openings  []Answer
 	announced []Announcement
 	closed    []int64
+	keep      func(snowflake.ID) bool
 	reopened  []int64
 	deleted   []int64
 	added     []snowflake.ID
@@ -288,8 +301,9 @@ func (f *fakePlatform) Announce(_ context.Context, _ Ticket, a Announcement, _ A
 	f.announced = append(f.announced, a)
 	return nil
 }
-func (f *fakePlatform) Close(_ context.Context, t Ticket) error {
+func (f *fakePlatform) Close(_ context.Context, t Ticket, keep func(snowflake.ID) bool) error {
 	f.closed = append(f.closed, t.ID)
+	f.keep = keep
 	return nil
 }
 func (f *fakePlatform) Reopen(_ context.Context, t Ticket) error {
@@ -364,6 +378,35 @@ var (
 )
 
 // ---- tests --------------------------------------------------------------------
+
+// A member can't fill the server by opening and closing tickets: closed ones
+// keep their channel until staff delete them, so they count too.
+func TestMemberTicketCap(t *testing.T) {
+	ctx := context.Background()
+	h := newHarness(t)
+	p := h.panel(t, testPanel(Category{Label: "Help", Mode: ModeChannel, StaffRoleIDs: []snowflake.ID{staff}, Opening: message.Simple("Hi")}))
+	cat := p.Categories[0].ID
+	for i := range MaxMemberTickets {
+		tk, err := h.svc.Open(ctx, guild, p.ID, cat, opener, nil)
+		if err != nil {
+			t.Fatalf("open %d: %v", i+1, err)
+		}
+		if _, _, err := h.svc.Close(ctx, guild, tk.ID, opener, ""); err != nil {
+			t.Fatalf("close %d: %v", i+1, err)
+		}
+	}
+	if _, err := h.svc.Open(ctx, guild, p.ID, cat, opener, nil); !errors.Is(err, ErrTooManyTickets) {
+		t.Fatalf("ticket %d: %v, want ErrTooManyTickets", MaxMemberTickets+1, err)
+	}
+	if _, err := h.svc.Open(ctx, guild, p.ID, cat, stranger, nil); err != nil {
+		t.Fatalf("another member: %v", err)
+	}
+	// Who keeps a closed ticket: staff and Niro, not the opener or anyone added.
+	keep := h.pf.keep
+	if keep == nil || !keep(mod) || !keep(999) || keep(user) || keep(300) {
+		t.Fatalf("keep: staff %v, Niro %v, opener %v, added member %v", keep(mod), keep(999), keep(user), keep(300))
+	}
+}
 
 func TestPanelValidation(t *testing.T) {
 	good := testPanel()

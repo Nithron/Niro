@@ -102,6 +102,23 @@ func (q *Queries) CloseTicket(ctx context.Context, arg CloseTicketParams) (Ticke
 	return i, err
 }
 
+const countMemberTickets = `-- name: CountMemberTickets :one
+SELECT count(*) FROM tickets WHERE guild_id = $1 AND opener_id = $2
+`
+
+type CountMemberTicketsParams struct {
+	GuildID  int64
+	OpenerID int64
+}
+
+// Open and closed tickets alike: each holds a channel or thread until staff delete it.
+func (q *Queries) CountMemberTickets(ctx context.Context, arg CountMemberTicketsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countMemberTickets, arg.GuildID, arg.OpenerID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countOpenTickets = `-- name: CountOpenTickets :one
 SELECT count(*) FROM tickets
 WHERE guild_id = $1 AND opener_id = $2 AND panel_id = $3 AND category_id = $4 AND status <> 'closed'

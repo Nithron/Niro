@@ -180,6 +180,11 @@ func (s *Store) CountOpenTickets(ctx context.Context, guildID, openerID snowflak
 	return int(n), err
 }
 
+func (s *Store) CountMemberTickets(ctx context.Context, guildID, openerID snowflake.ID) (int, error) {
+	n, err := s.q.CountMemberTickets(ctx, dbq.CountMemberTicketsParams{GuildID: int64(guildID), OpenerID: int64(openerID)})
+	return int(n), err
+}
+
 // statusChange maps "no row updated" to not found or wrong status.
 func (s *Store) statusChange(ctx context.Context, guildID snowflake.ID, id int64, row dbq.Ticket, err error) (tickets.Ticket, error) {
 	if errors.Is(err, pgx.ErrNoRows) {

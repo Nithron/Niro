@@ -296,6 +296,7 @@ var (
 	TicketDisabled         = define("ticket.disabled")
 	TicketOpened           = define("ticket.opened")
 	TicketLimit            = define("ticket.limit")
+	TicketTooMany          = define("ticket.too_many")
 	TicketCategoryRemoved  = define("ticket.category_removed")
 	TicketPanelGone        = define("ticket.panel_gone")
 	TicketNotStaff         = define("ticket.not_staff")
