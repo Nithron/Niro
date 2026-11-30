@@ -131,6 +131,9 @@ func (b *Bot) handleLockdownChannel(data discord.SlashCommandInteractionData, e 
 	}
 	reason, _ := data.OptString("reason")
 	mention := "<#" + chID.String() + ">"
+	if ok, err := b.permIn(e, mc, chID, discord.PermissionManageChannels, "Manage Channels"); !ok || err != nil {
+		return err
+	}
 
 	if _, _, ok := b.lockable(mc.guildID, chID); !ok {
 		return b.replyNow(e, b.infoCard(mc.locale, EmojiError, b.t(l, i18n.LockdownBadChannel, nil), barFailed))
@@ -234,6 +237,9 @@ func (b *Bot) handleUnlockChannel(data discord.SlashCommandInteractionData, e *h
 		chID = c.ID
 	}
 	mention := "<#" + chID.String() + ">"
+	if ok, err := b.permIn(e, mc, chID, discord.PermissionManageChannels, "Manage Channels"); !ok || err != nil {
+		return err
+	}
 	locks, err := b.guardianStore().Lockdowns(e.Ctx, mc.guildID)
 	if err != nil {
 		return err

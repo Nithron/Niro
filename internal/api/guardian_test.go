@@ -72,6 +72,13 @@ func TestGuardianSettings(t *testing.T) {
 	h := newHarness(t)
 	sid := h.login()
 	setMeta(h)
+	base := h.rpc.handlers[dc.RPCGuildMeta]
+	h.rpc.handlers[dc.RPCGuildMeta] = func(in any, out any) error { // plus a role with dangerous permissions
+		err := base(in, out)
+		m := out.(*dc.GuildMeta)
+		m.Roles = append(m.Roles, dc.MetaRole{ID: 601, Name: "Admins", Position: 2, Dangerous: true})
+		return err
+	}
 	const path = "/api/v1/guilds/100/settings/guardian"
 
 	got := decode[map[string]any](t, h.do("GET", path, "", sid, nil))
@@ -88,6 +95,8 @@ func TestGuardianSettings(t *testing.T) {
 		{"role mode without role", func(m map[string]any) { m["quarantineMode"] = "role" }, 400},
 		{"unknown quarantine role", func(m map[string]any) { m["quarantineMode"] = "role"; m["quarantineRoleId"] = "999" }, 400},
 		{"@everyone as verify role", func(m map[string]any) { m["verifyRoleId"] = "100" }, 400},
+		{"dangerous verify role", func(m map[string]any) { m["verifyRoleId"] = "601" }, 400},
+		{"dangerous quarantine role", func(m map[string]any) { m["quarantineMode"] = "role"; m["quarantineRoleId"] = "601" }, 400},
 		{"out of range", func(m map[string]any) { m["burstChannels"] = 1 }, 400},
 		{"bad domain", func(m map[string]any) { m["denyDomains"] = []string{"not a domain"} }, 400},
 		{"valid", func(m map[string]any) {

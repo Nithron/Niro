@@ -31,6 +31,10 @@ var auditPermissions = []struct {
 	{discord.PermissionManageMessages, guardian.PermManageMessages},
 	{discord.PermissionMentionEveryone, guardian.PermMentionEveryone},
 	{discord.PermissionManageGuildExpressions, guardian.PermManageExprs},
+	// Manage Threads reads every private thread, private ticket threads included.
+	{discord.PermissionManageThreads, guardian.PermManageThreads},
+	{discord.PermissionManageNicknames, guardian.PermManageNicknames},
+	{discord.PermissionViewAuditLog, guardian.PermViewAuditLog},
 }
 
 func dangerousNames(p discord.Permissions) []string {

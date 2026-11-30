@@ -26,6 +26,7 @@ var (
 
 	ErrorGeneric   = define("error.generic")
 	ErrorGuildOnly = define("error.guild_only")
+	ErrorNoPermIn  = define("error.no_permission_in")
 )
 
 // ModAction is the label of a moderation action (dynamic key; checked by tests).

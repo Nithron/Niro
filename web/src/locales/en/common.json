@@ -459,7 +459,10 @@
       "moderate_members": "Timeout Members",
       "manage_messages": "Manage Messages",
       "mention_everyone": "Mention @everyone",
-      "manage_expressions": "Manage Expressions"
+      "manage_expressions": "Manage Expressions",
+      "manage_threads": "Manage Threads",
+      "manage_nicknames": "Manage Nicknames",
+      "view_audit_log": "View Audit Log"
     }
   },
   "loggingSettings": {

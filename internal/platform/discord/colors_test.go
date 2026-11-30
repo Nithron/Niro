@@ -3,6 +3,7 @@ package discord
 import (
 	"math"
 	"testing"
+	"time"
 
 	"github.com/nithron/niro/internal/modules/guardian"
 )
@@ -37,6 +38,26 @@ func TestBarsReadOnBothDiscordThemes(t *testing.T) {
 				t.Errorf("%s bar #%06X on %s #%06X: %.2f:1, want 3:1", name, bar, g, ground, r)
 			}
 		}
+	}
+}
+
+func TestPendingBanTokens(t *testing.T) {
+	var p pendingBans
+	pb := pendingBan{expires: time.Now().Add(time.Minute)}
+	a, b := p.put(pb), p.put(pb)
+	if len(a) != 32 || a == b {
+		t.Fatalf("tokens %q %q: want two distinct 128-bit hex tokens", a, b)
+	}
+	got, ok := p.take(a)
+	if !ok {
+		t.Fatal("take failed")
+	}
+	p.restore(a, got) // pressed by someone else: the same buttons keep working
+	if _, ok := p.take(a); !ok {
+		t.Fatal("restored token not found")
+	}
+	if _, ok := p.take(a); ok {
+		t.Fatal("token is single-use")
 	}
 }
 

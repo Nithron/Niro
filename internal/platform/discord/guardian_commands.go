@@ -17,6 +17,7 @@ import (
 	"github.com/nithron/niro/internal/i18n"
 	"github.com/nithron/niro/internal/modules/guardian"
 	"github.com/nithron/niro/internal/modules/moderation"
+	"github.com/nithron/niro/internal/modules/roles"
 )
 
 func (b *Bot) guardianStore() guardian.Store { return b.deps.GuardianStore }
@@ -411,6 +412,21 @@ func (b *Bot) handleVerifyButton(_ discord.ButtonInteractionData, e *handler.Com
 	}
 	if ok, when := guardian.CanVerify(s, m.User.ID, time.Now()); !ok {
 		return reply(EmojiWarn, b.t(l, i18n.GuardianVerifyTooNew, map[string]any{"When": ts(when, "R")}), barEarlier)
+	}
+	// The same check as role panels and auto-roles, at the moment of the
+	// grant: the role may have gained permissions since it was chosen.
+	rp := rolesPlatform{client: b.client, p: b.presenter(), locale: b.guildLocale}
+	list, err := rp.Roles(e.Ctx, *gid)
+	top := 0
+	if err == nil {
+		top, err = rp.BotTopPosition(e.Ctx, *gid)
+	}
+	if err == nil {
+		err = roles.CheckRole(s.VerifyRoleID, list, top)
+	}
+	if err != nil {
+		b.log.Warn("verification role refused", "guild_id", *gid, "err", err)
+		return reply(EmojiError, b.t(l, i18n.GuardianVerifyFailed, nil), barFailed)
 	}
 	if err := b.client.Rest.AddMemberRole(*gid, m.User.ID, s.VerifyRoleID, rest.WithCtx(e.Ctx), rest.WithReason("Guardian verification gate")); err != nil {
 		b.log.Warn("verification role failed", "guild_id", *gid, "err", err)

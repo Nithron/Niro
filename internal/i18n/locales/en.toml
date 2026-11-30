@@ -36,6 +36,7 @@
 
 "error.generic" = "Something went wrong on our side. It has been logged; please try again."
 "error.guild_only" = "This command only works inside a server."
+"error.no_permission_in" = "You need the **{{.Permission}}** permission in {{.Channel}} for this."
 
 # ---- Moderation (M1) ----
 
@@ -297,6 +298,9 @@ Then contact the moderators of **{{.Server}}**: they can restore your access."""
 "guardian.perm.manage_messages" = "Manage Messages"
 "guardian.perm.mention_everyone" = "Mention @everyone"
 "guardian.perm.manage_expressions" = "Manage Expressions"
+"guardian.perm.manage_threads" = "Manage Threads"
+"guardian.perm.manage_nicknames" = "Manage Nicknames"
+"guardian.perm.view_audit_log" = "View Audit Log"
 
 "cmd.lockdown.description" = "Stop members from sending messages"
 "cmd.lockdown.channel.description" = "Lock one channel"

@@ -166,6 +166,11 @@ func (h handlers) checkGuardianRefs(ctx context.Context, gid snowflake.ID, s gua
 		if !ok || r.Managed || id == gid {
 			return bad("Choose a normal role from this server (not @everyone or a bot role).")
 		}
+		if r.Dangerous {
+			// Niro hands these roles out (quarantine, the verification button):
+			// one with dangerous permissions would let Manage Server grant them.
+			return bad("@" + r.Name + " has dangerous permissions (such as Administrator or Manage Server), so Niro won't hand it out.")
+		}
 	}
 	for _, id := range s.ExemptRoleIDs {
 		if _, ok := role(id); !ok {
