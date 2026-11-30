@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/disgoorg/disgo/discord"
+
 	"github.com/nithron/niro/internal/modules/guardian"
 )
 
@@ -38,6 +40,21 @@ func TestBarsReadOnBothDiscordThemes(t *testing.T) {
 				t.Errorf("%s bar #%06X on %s #%06X: %.2f:1, want 3:1", name, bar, g, ground, r)
 			}
 		}
+	}
+}
+
+func TestUnlockKeepsOtherChanges(t *testing.T) {
+	// Before the lock: @everyone could attach files, nothing else set.
+	st := guardian.LockState{HadOverwrite: true, Allow: int64(discord.PermissionAttachFiles)}
+	// During the lock an admin also denied Embed Links.
+	now := &discord.RolePermissionOverwrite{Allow: discord.PermissionAttachFiles, Deny: lockBits | discord.PermissionEmbedLinks}
+	allow, deny := unlockedOverwrite(st, now)
+	if allow != discord.PermissionAttachFiles || deny != discord.PermissionEmbedLinks {
+		t.Errorf("allow %d deny %d: want the lock undone and Embed Links still denied", allow, deny)
+	}
+	// Cache miss: the saved overwrite as it was.
+	if a, d := unlockedOverwrite(st, nil); a != discord.PermissionAttachFiles || d != 0 {
+		t.Errorf("cache miss: allow %d deny %d", a, d)
 	}
 }
 

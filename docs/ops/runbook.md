@@ -62,7 +62,7 @@ The Nithron VPS also runs the Nithron website and a Minecraft server. The rules 
   import /etc/caddy/sites.d/*.caddy
   ```
   After changing the snippet: `caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy`. A reload doesn't drop connections.
-- **Cloudflare:** `niro.nithron.com` is a proxied `A` record to the VPS, like the website. The snippet passes on `CF-Connecting-IP` so rate limits see each visitor.
+- **Cloudflare:** `niro.nithron.com` is a proxied `A` record to the VPS, like the website. The snippet passes on `CF-Connecting-IP` so rate limits see each visitor, but only for connections from Cloudflare's address ranges, which are listed in the snippet. The server's ports are open to everyone, so anyone else is counted by the address they connect from. When Cloudflare changes its ranges (https://www.cloudflare.com/ips/), update the list.
 - **The checkout** is `/opt/niro`. Images are built off the server and loaded with `docker save | ssh … docker load`, so a build never takes CPU from the Minecraft server.
 - **Docker** logs to json-file with rotation and uses `live-restore`, so a Docker upgrade doesn't stop the containers (`/etc/docker/daemon.json`).
 
