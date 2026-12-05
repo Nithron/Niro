@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Version 1.0, last updated 2026-11-26. Applies to the hosted Niro bot and dashboard at niro.nithron.com.
+Version 1.1, last updated 2026-12-05. Applies to the hosted Niro bot and dashboard at niro.nithron.com.
 
 ## Who we are
 
@@ -46,7 +46,7 @@ A server's owner can also delete everything at once from the dashboard ("Delete 
 ## Who else processes data
 
 - **Discord** delivers the events Niro receives and stores the messages Niro posts. Discord is a separate controller under its own [Privacy Policy](https://discord.com/privacy).
-- **Our hosting provider,** HostStronger (operated by Evaline Corp, Prague, Czech Republic), runs the server Niro runs on, in a data centre in Falkenstein, Germany. The encrypted database backups are kept on that server too.
+- **Our hosting provider,** OVHcloud (OVH GmbH, Cologne, Germany), runs the server Niro runs on, in a data centre in Germany. The encrypted database backups are kept on that server too.
 
 We don't sell personal data, use it for advertising, or train AI models on it.
 

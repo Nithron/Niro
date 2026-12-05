@@ -26,7 +26,7 @@ alias dc='docker compose -f deploy/hosted/compose.yml'
 
 **What you do:**
 
-- **The VPS:** the HostStronger VPS (Ubuntu, 24 GB RAM, Falkenstein, Germany), with SSH key access. 4 GB would do; see [baselines](baselines.md).
+- **The VPS:** the OVH VPS `57.129.104.41` (Ubuntu 26.04, 8 cores, 22 GB RAM), root by SSH key only (`~/.ssh/nithron_ovh`). 4 GB would do; see [baselines](baselines.md). Until 2026-12-05 Niro ran on a HostStronger VPS; see the log.
 - **DNS:** `A` and `AAAA` records for `niro.nithron.com` pointing at the VPS.
 - **Production application (Developer Portal, Niro):**
   - Redirect `https://niro.nithron.com/auth/callback`.
@@ -54,16 +54,16 @@ alias dc='docker compose -f deploy/hosted/compose.yml'
 
 ## Shared server
 
-The Nithron VPS also runs the Nithron website and a Minecraft server. The rules there:
+The Nithron VPS also runs the Nithron website. The rules there:
 
-- **Don't disturb them.** The website is `caddy`, `nithron-form` and `nithron-stats.timer` (set up from the nithron-site repository); Minecraft is `idyllium`. Niro's setup never restarts, upgrades or reconfigures them, and only adds firewall rules if it needs any (it doesn't: nothing of Niro's is published beyond `127.0.0.1`).
+- **Don't disturb them.** The website is `caddy`, `nithron-form` and `nithron-stats.timer` (set up from the nithron-site repository). Niro's setup never restarts, upgrades or reconfigures them, and only adds firewall rules if it needs any (it doesn't: nothing of Niro's is published beyond `127.0.0.1`).
 - **No Niro Caddy.** The host's Caddy holds ports 80 and 443, so `COMPOSE_PROFILES` leaves out `tls`. [`deploy/hosted/host-caddy.caddy`](../../deploy/hosted/host-caddy.caddy) goes to `/etc/caddy/sites.d/niro.caddy`, and the website's Caddyfile (in the nithron-site repository) has, at the top level:
   ```caddy
   import /etc/caddy/sites.d/*.caddy
   ```
   After changing the snippet: `caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy`. A reload doesn't drop connections.
 - **Cloudflare:** `niro.nithron.com` is a proxied `A` record to the VPS, like the website. The snippet passes on `CF-Connecting-IP` so rate limits see each visitor, but only for connections from Cloudflare's address ranges, which are listed in the snippet. The server's ports are open to everyone, so anyone else is counted by the address they connect from. When Cloudflare changes its ranges (https://www.cloudflare.com/ips/), update the list.
-- **The checkout** is `/opt/niro`. Images are built off the server and loaded with `docker save | ssh … docker load`, so a build never takes CPU from the Minecraft server.
+- **The checkout** is `/opt/niro`. Images are built off the server and loaded with `docker save | ssh … docker load`, so a build never takes CPU from the website.
 - **Docker** logs to json-file with rotation and uses `live-restore`, so a Docker upgrade doesn't stop the containers (`/etc/docker/daemon.json`).
 
 ## Deploy a release
@@ -73,7 +73,7 @@ The Nithron VPS also runs the Nithron website and a Minecraft server. The rules 
    ```sh
    dc exec backup sh /backup/backup.sh now
    ```
-3. Build the image off the server (the Minecraft server keeps the CPU), from a clean checkout of the release, and load it:
+3. Build the image off the server (the website keeps the CPU), from a clean checkout of the release, and load it:
    ```sh
    docker build -f deploy/Dockerfile --build-arg VERSION=vX.Y.Z -t niro:vX.Y.Z .
    docker save niro:vX.Y.Z | gzip -1 | ssh root@<vps> 'gunzip | docker load'
@@ -162,3 +162,5 @@ To turn them on:
 | 2026-11-28 | Deployed `f75b526` (`v0.1.0-alpha.1-59-gf75b526`: Discord colour bars by state role, transcripts in the line identity) with `up -d --no-build migrate bot api`. Backup first; no migration | Bot online with 17 commands. Website and Minecraft checked before and after. Merged into `main` as #13 |
 | 2026-11-28 to 29 | **The whole VPS was down about 16 hours.** The journal stops at 19:36 UTC on the 28th with no shutdown, and the next boot was at 11:37 UTC on the 29th. Prometheus has no samples in between. The cause isn't in the server's logs (provider, power or a hang) | Every Niro container came back by itself (`restart: unless-stopped`). Nobody was alerted: Alertmanager waits for the webhook, and an alert from the server itself can't report the server being down, so an external uptime check is needed |
 | 2026-11-30 | **SSH is key-only** (Thiago's request). `/etc/ssh/sshd_config.d/00-0-key-only.conf` sets `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin prohibit-password` and `AuthenticationMethods publickey`. The name sorts before the provider's `00-hoststronger-ssh.conf`, which turns passwords on, because sshd keeps the first value it reads. A second session stayed open during the reload | `sshd -T` shows the four settings in effect. A fresh key login works; a password attempt for root or `deploy` gets `Permission denied (publickey)`. Website, Minecraft and the contact form stayed active. To undo, delete the file and run `systemctl reload ssh` |
+| 2026-11-30 | Deployed `6873897` (`v0.1.0-alpha.1-67-g6873897`: the security review, #14) with `up -d --no-build migrate bot api`. Backup first; no migration. The new host snippet went to `/etc/caddy/sites.d/niro.caddy`; the old one is in `/root/niro.caddy.bak-2026-11-30`. `caddy validate` passed on the whole config before `systemctl reload caddy` | Bot online with 17 commands. `bot` and `api` run read-only with `cap_drop: [ALL]` and `no-new-privileges`. Dashboard 200 through Cloudflare. nithron.com (holding page), preview.nithron.com, ai.nithron.com and Minecraft unchanged before and after |
+| 2026-12-05 | **Moved to the OVH VPS** `57.129.104.41`, on Thiago's word, after HostStronger powered the old VM off four times in a week. Thiago had already pointed DNS there, so the dashboard showed 525 until the move. Docker 29.10.1 installed from Docker's apt repository, with the same `daemon.json`. `/opt/niro` cloned at `6873897`, and `.env` streamed server to server. Then: old `bot` and `api` stopped; `pg_dump -Fc` piped into `pg_restore` on the new Postgres; the Grafana, Prometheus, backups and backup-metrics volumes copied with tar; the stack started without Alertmanager (`up -d --no-build migrate bot api backup prometheus grafana node-exporter`); `niro.caddy` installed with `caddy validate` before the reload. Valkey was not carried over (sessions and the message cache). The old stack is stopped with its volumes kept, and not deleted until Thiago says so | All 18 tables have the same row counts on both servers. Bot offline about one minute (10:08:00 to 10:08:55 UTC). Bot online with 17 commands. Dashboard 200 through Cloudflare, with a Let's Encrypt certificate. The website's sites and services on the new server unchanged. Minecraft (`idyllium`) had already been stopped and disabled on the old server at 09:47 UTC, before the move |
