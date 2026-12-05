@@ -4,6 +4,10 @@ All notable changes to Niro. Versions follow [Semantic Versioning](https://semve
 
 ## Unreleased
 
+### Hosting
+
+- **New host:** the hosted Niro now runs on OVHcloud, still in Germany. The **Privacy Policy** is at version 1.1, which names the new hosting provider. Nothing else in it changed.
+
 ### Security review before v0.1.0
 
 - **Verification and quarantine roles:** Niro refuses a role with dangerous permissions, as it already did for role panels and auto-roles. It checks when the setting is saved and again when the button is pressed.
